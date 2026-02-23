@@ -10,7 +10,7 @@ import (
 
 	"github.com/briandowns/spinner"
 	"github.com/fatih/color"
-	dnsleak "github.com/heatxsink/dnsleak-go"
+	"github.com/heatxsink/dnsleak"
 	"github.com/spf13/cobra"
 )
 
