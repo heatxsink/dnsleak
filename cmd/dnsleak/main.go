@@ -1,121 +1,83 @@
 package main
 
-// MASSIVE inspiration from https://github.com/macvk/dnsleaktest/blob/master/dnsleaktest.go
-
 import (
-	"encoding/json"
-	"flag"
+	"context"
 	"fmt"
-	"math/rand"
-	"net/http"
+	"io"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/briandowns/spinner"
 	"github.com/fatih/color"
+	dnsleak "github.com/heatxsink/dnsleak-go"
+	"github.com/spf13/cobra"
 )
 
-var noColorOption bool
-var elapsedOption bool
+var (
+	noColorOption bool
+	elapsedOption bool
+)
 
-var httpClient = &http.Client{Timeout: 10 * time.Second}
+var rootCmd = &cobra.Command{
+	Use:   "dnsleak",
+	Short: "DNS leak test",
+	Long:  "Test for DNS leaks and display your external IP address.",
+	Run:   run,
+}
 
 func init() {
-	flag.BoolVar(&noColorOption, "n", false, "Disable color output")
-	flag.BoolVar(&elapsedOption, "e", false, "Show elapsed time for prefetch")
-	flag.Usage = usage
-	flag.Parse()
+	rootCmd.Flags().BoolVarP(&noColorOption, "no-color", "n", false, "Disable color output")
+	rootCmd.Flags().BoolVarP(&elapsedOption, "elapsed", "e", false, "Show elapsed time")
 }
 
-func usage() {
-	fmt.Fprintf(os.Stderr, "usage: dnsleak [-n] [-e]\n")
-	flag.PrintDefaults()
-	os.Exit(2)
-}
-
-type DNSResult struct {
-	IP          string `json:"ip"`
-	Country     string `json:"country"`
-	CountryName string `json:"country_name"`
-	ASN         string `json:"asn"`
-	Type        string `json:"type"`
-}
-
-func getID() int {
-	start := time.Now()
-	wg := sync.WaitGroup{}
-	subDomain := rand.Intn(8999999) + 1000000
-	for i := 1; i <= 10; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			url := fmt.Sprintf("https://%d.%d.bash.ws", i, subDomain)
-			resp, err := httpClient.Get(url)
-			if err != nil {
-				return
-			}
-			resp.Body.Close()
-		}(i)
-	}
-	wg.Wait()
-	if elapsedOption {
-		yellow := color.New(color.FgYellow).SprintFunc()
-		fmt.Printf("\nGathering results took %s.\n\n", yellow(time.Since(start)))
-	}
-	return subDomain
-}
-
-func getResult(id int) ([]DNSResult, error) {
-	var data []DNSResult
-	url := fmt.Sprintf("https://bash.ws/dnsleak/test/%d?json", id)
-	resp, err := httpClient.Get(url)
-	if err != nil {
-		return data, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return data, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return data, err
-	}
-	return data, nil
-}
-
-func main() {
+func run(cmd *cobra.Command, args []string) {
 	color.NoColor = noColorOption
-	green := color.New(color.FgGreen).SprintFunc()
-	yellow := color.New(color.FgYellow).SprintFunc()
-	fail := color.New(color.FgWhite).Add(color.BgRed).SprintFunc()
-	pass := color.New(color.FgBlack).Add(color.BgGreen).SprintFunc()
+	client := dnsleak.NewClient()
 	s := spinner.New(spinner.CharSets[39], 250*time.Millisecond)
 	s.Prefix = "Gathering results from https://bash.ws/dnsleak "
 	s.Start()
-	id := getID()
+	start := time.Now()
+	results, err := client.Test(context.Background())
 	s.Stop()
-	result, err := getResult(id)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
+	if elapsedOption {
+		yellow := color.New(color.FgYellow).SprintFunc()
+		fmt.Printf("\nGathering results took %s.\n\n", yellow(time.Since(start)))
+	}
+	renderResults(results, os.Stdout)
+}
+
+func renderResults(results []dnsleak.DNSResult, w io.Writer) {
+	green := color.New(color.FgGreen).SprintFunc()
+	yellow := color.New(color.FgYellow).SprintFunc()
+	fail := color.New(color.FgWhite).Add(color.BgRed).SprintFunc()
+	pass := color.New(color.FgBlack).Add(color.BgGreen).SprintFunc()
 	dns := 1
-	for _, b := range result {
-		switch b.Type {
+	for _, r := range results {
+		switch r.Type {
 		case "ip":
-			fmt.Printf("Your IP Address: %-15s (%s, %s)\n", green(b.IP), b.CountryName, b.ASN)
-			fmt.Println()
+			fmt.Fprintf(w, "Your IP Address: %-15s (%s, %s)\n", green(r.IP), r.CountryName, r.ASN)
+			fmt.Fprintln(w)
 		case "dns":
-			fmt.Printf("DNS [%2d]: %15s (%s, %s)\n", dns, yellow(b.IP), b.CountryName, b.ASN)
+			fmt.Fprintf(w, "DNS [%2d]: %15s (%s, %s)\n", dns, yellow(r.IP), r.CountryName, r.ASN)
 			dns++
 		case "conclusion":
-			fmt.Println()
-			if strings.Contains(b.IP, "may be") {
-				fmt.Println(fail(b.IP))
+			fmt.Fprintln(w)
+			if strings.Contains(r.IP, "may be") {
+				fmt.Fprintln(w, fail(r.IP))
 			} else {
-				fmt.Println(pass(b.IP))
+				fmt.Fprintln(w, pass(r.IP))
 			}
 		}
+	}
+}
+
+func main() {
+	if err := rootCmd.Execute(); err != nil {
+		os.Exit(1)
 	}
 }

@@ -15,5 +15,27 @@ The test shows DNS leaks and your external IP. If you use the same ASN for DNS a
 ## Installation
 
     $ go install github.com/heatxsink/dnsleak-go/cmd/dnsleak@latest
-    $ dnsleak
+
+## Usage
+
+    $ dnsleak [flags]
+
+### Flags
+
+| Flag | Short | Description |
+|------|-------|-------------|
+| `--no-color` | `-n` | Disable color output |
+| `--elapsed` | `-e` | Show elapsed time |
+| `--help` | `-h` | Help for dnsleak |
+
+## Library
+
+The `dnsleak` package can be used as a library in your own Go programs:
+
+```go
+import dnsleak "github.com/heatxsink/dnsleak-go"
+
+client := dnsleak.NewClient()
+results, err := client.Test(context.Background())
+```
 
