@@ -55,6 +55,43 @@ Query `bash.ws/dnsleak/test/{id}?json` to get back:
 | `--elapsed` | `-e` | Show elapsed time |
 | `--help` | `-h` | Help for dnsleak |
 
+### Server
+
+Run a self-hosted DNS leak test server that replaces bash.ws for DNS leak testing. The server runs a DNS server and HTTP server that work together to detect DNS leaks.
+
+    $ dnsleak server [flags]
+
+#### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--domain` | | Base domain for DNS queries (required) |
+| `--server-ip` | | IP address to return in DNS A records (required) |
+| `--dns-addr` | `:53` | DNS listen address |
+| `--http-addr` | `:80` | HTTP listen address |
+| `--https-addr` | `:443` | HTTPS listen address |
+| `--tls-cert` | | TLS certificate file |
+| `--tls-key` | | TLS key file |
+| `--geoip-country` | | Path to MaxMind GeoLite2-Country.mmdb |
+| `--geoip-asn` | | Path to MaxMind GeoLite2-ASN.mmdb |
+| `--entry-ttl` | `5m` | TTL for test entries |
+| `--max-entries` | `100000` | Maximum number of stored test entries |
+| `--rate-limit` | `10` | Results endpoint rate limit (requests/sec per IP) |
+
+#### Example
+
+    $ dnsleak server --domain example.com --server-ip 203.0.113.10
+
+With TLS and GeoIP:
+
+    $ dnsleak server \
+        --domain example.com \
+        --server-ip 203.0.113.10 \
+        --tls-cert /etc/letsencrypt/live/example.com/fullchain.pem \
+        --tls-key /etc/letsencrypt/live/example.com/privkey.pem \
+        --geoip-country /usr/share/GeoIP/GeoLite2-Country.mmdb \
+        --geoip-asn /usr/share/GeoIP/GeoLite2-ASN.mmdb
+
 ## Library
 
 The `dnsleak` package can be used as a library in your own Go programs:
