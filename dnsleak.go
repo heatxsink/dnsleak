@@ -19,11 +19,12 @@ type DNSResult struct {
 	Type        string `json:"type"`
 }
 
-// Client performs DNS leak tests against bash.ws.
+// Client performs DNS leak tests against bash.ws or a self-hosted server.
 type Client struct {
-	BaseURL     string
-	HTTPClient  *http.Client
-	Concurrency int
+	BaseURL       string
+	TriggerScheme string // "https" (default) or "http" for self-hosted servers
+	HTTPClient    *http.Client
+	Concurrency   int
 }
 
 // NewClient returns a Client with sensible defaults.
@@ -44,14 +45,22 @@ func (c *Client) Test(ctx context.Context) ([]DNSResult, error) {
 	return c.fetchResults(ctx, id)
 }
 
+func (c *Client) triggerScheme() string {
+	if c.TriggerScheme != "" {
+		return c.TriggerScheme
+	}
+	return "https"
+}
+
 func (c *Client) triggerDNS(ctx context.Context) (int, error) {
 	subDomain := rand.Intn(8999999) + 1000000
+	scheme := c.triggerScheme()
 	var wg sync.WaitGroup
 	for i := 1; i <= c.Concurrency; i++ {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			url := fmt.Sprintf("https://%d.%d.%s", i, subDomain, c.BaseURL)
+			url := fmt.Sprintf("%s://%d.%d.%s", scheme, i, subDomain, c.BaseURL)
 			req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 			if err != nil {
 				return
@@ -71,7 +80,8 @@ func (c *Client) triggerDNS(ctx context.Context) (int, error) {
 }
 
 func (c *Client) fetchResults(ctx context.Context, id int) ([]DNSResult, error) {
-	url := fmt.Sprintf("https://%s/dnsleak/test/%d?json", c.BaseURL, id)
+	scheme := c.triggerScheme()
+	url := fmt.Sprintf("%s://%s/dnsleak/test/%d?json", scheme, c.BaseURL, id)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err

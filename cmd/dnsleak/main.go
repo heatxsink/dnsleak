@@ -17,6 +17,7 @@ import (
 var (
 	noColorOption bool
 	elapsedOption bool
+	serverOption  string
 )
 
 var rootCmd = &cobra.Command{
@@ -29,13 +30,20 @@ var rootCmd = &cobra.Command{
 func init() {
 	rootCmd.Flags().BoolVarP(&noColorOption, "no-color", "n", false, "Disable color output")
 	rootCmd.Flags().BoolVarP(&elapsedOption, "elapsed", "e", false, "Show elapsed time")
+	rootCmd.Flags().StringVarP(&serverOption, "server", "s", "", "Self-hosted server address (e.g. 127.0.0.1:8080)")
 }
 
 func run(cmd *cobra.Command, args []string) {
 	color.NoColor = noColorOption
 	client := dnsleak.NewClient()
+	target := "https://bash.ws/dnsleak"
+	if serverOption != "" {
+		client.BaseURL = serverOption
+		client.TriggerScheme = "http"
+		target = "http://" + serverOption
+	}
 	s := spinner.New(spinner.CharSets[39], 250*time.Millisecond)
-	s.Prefix = "Gathering results from https://bash.ws/dnsleak "
+	s.Prefix = fmt.Sprintf("Gathering results from %s ", target)
 	s.Start()
 	start := time.Now()
 	results, err := client.Test(context.Background())
