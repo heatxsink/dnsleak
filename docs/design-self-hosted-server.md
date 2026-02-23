@@ -4,12 +4,12 @@
 
 The `dnsleak` CLI currently depends on `bash.ws` for DNS leak testing. This is a hard external dependency with no SLA, no control over availability, and no visibility into how results are computed. If bash.ws goes down or changes its API, the tool breaks.
 
-This document describes a self-hosted replacement server -- a single Go binary that handles DNS resolution tracking, result aggregation, and GeoIP/ASN lookups. The goal is full control over the testing infrastructure with zero external service dependencies at runtime.
+This document describes a self-hosted replacement server, launched via `dnsleak server`, that handles DNS resolution tracking, result aggregation, and GeoIP/ASN lookups. Same binary, no separate deployment artifact. The goal is full control over the testing infrastructure with zero external service dependencies at runtime.
 
 ### Goals
 
 - Replace bash.ws with a self-hosted server that speaks the same two-phase protocol (trigger DNS lookups, then fetch results).
-- Single binary deployment. No external databases, no sidecars.
+- Single binary, single subcommand (`dnsleak server`). No separate deployment artifact, no external databases, no sidecars.
 - Produce `DNSResult`-compatible JSON responses so the existing client library works with minimal changes.
 - Support GeoIP and ASN lookups for resolver IP addresses.
 
@@ -300,21 +300,25 @@ Assuming the server domain is `leak.example.com`:
 
 ## Configuration
 
-All configuration via environment variables. No config files.
+Configuration via cobra flags on the `server` subcommand. Environment variable overrides follow the `DNSLEAK_` prefix convention using cobra/viper binding.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DNSLEAK_DOMAIN` | (required) | Base domain (e.g., `leak.example.com`) |
-| `DNSLEAK_DNS_ADDR` | `:53` | DNS listen address |
-| `DNSLEAK_HTTP_ADDR` | `:80` | HTTP listen address |
-| `DNSLEAK_HTTPS_ADDR` | `:443` | HTTPS listen address |
-| `DNSLEAK_TLS_CERT` | (empty) | Path to TLS certificate file |
-| `DNSLEAK_TLS_KEY` | (empty) | Path to TLS private key file |
-| `DNSLEAK_GEOIP_COUNTRY` | `GeoLite2-Country.mmdb` | Path to MaxMind country database |
-| `DNSLEAK_GEOIP_ASN` | `GeoLite2-ASN.mmdb` | Path to MaxMind ASN database |
-| `DNSLEAK_ENTRY_TTL` | `5m` | How long test results are retained |
-| `DNSLEAK_MAX_ENTRIES` | `100000` | Maximum concurrent test entries |
-| `DNSLEAK_RATE_LIMIT` | `10` | Requests per second per IP (results endpoint) |
+```
+dnsleak server --domain leak.example.com
+```
+
+| Flag | Env Override | Default | Description |
+|------|-------------|---------|-------------|
+| `--domain` | `DNSLEAK_DOMAIN` | (required) | Base domain (e.g., `leak.example.com`) |
+| `--dns-addr` | `DNSLEAK_DNS_ADDR` | `:53` | DNS listen address |
+| `--http-addr` | `DNSLEAK_HTTP_ADDR` | `:80` | HTTP listen address |
+| `--https-addr` | `DNSLEAK_HTTPS_ADDR` | `:443` | HTTPS listen address |
+| `--tls-cert` | `DNSLEAK_TLS_CERT` | (empty) | Path to TLS certificate file |
+| `--tls-key` | `DNSLEAK_TLS_KEY` | (empty) | Path to TLS private key file |
+| `--geoip-country` | `DNSLEAK_GEOIP_COUNTRY` | `GeoLite2-Country.mmdb` | Path to MaxMind country database |
+| `--geoip-asn` | `DNSLEAK_GEOIP_ASN` | `GeoLite2-ASN.mmdb` | Path to MaxMind ASN database |
+| `--entry-ttl` | `DNSLEAK_ENTRY_TTL` | `5m` | How long test results are retained |
+| `--max-entries` | `DNSLEAK_MAX_ENTRIES` | `100000` | Maximum concurrent test entries |
+| `--rate-limit` | `DNSLEAK_RATE_LIMIT` | `10` | Requests per second per IP (results endpoint) |
 
 ## Security Considerations
 
@@ -384,9 +388,8 @@ When `--server` is not set, behavior is unchanged (bash.ws over HTTPS).
 dnsleak/
   cmd/
     dnsleak/
-      main.go              # existing CLI
-    dnsleak-server/
-      main.go              # server entry point
+      main.go              # existing CLI, root command
+      server.go            # `dnsleak server` subcommand
   server/
     server.go              # wiring, startup, shutdown
     dns.go                 # DNS server (miekg/dns)
@@ -397,7 +400,7 @@ dnsleak/
   go.mod
 ```
 
-The `server/` package is internal to this module. The server binary imports it. The client library (`dnsleak.go`) has no dependency on the server package.
+No separate binary. The server runs as `dnsleak server`, a cobra subcommand registered in `cmd/dnsleak/server.go`. The `server/` package contains all server logic. The client library (`dnsleak.go`) has no dependency on the server package.
 
 ## Dependencies
 
