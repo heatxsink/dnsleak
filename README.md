@@ -1,4 +1,4 @@
-# dnsleak-go
+# dnsleak
 
 Found this program at https://github.com/macvk/dnsleaktest/blob/master/dnsleaktest.go figured it could use some love.
 
@@ -14,7 +14,7 @@ The test shows DNS leaks and your external IP. If you use the same ASN for DNS a
 
 ## Installation
 
-    $ go install github.com/heatxsink/dnsleak-go/cmd/dnsleak@latest
+    $ go install github.com/heatxsink/dnsleak/cmd/dnsleak@latest
 
 ## Usage
 
@@ -33,7 +33,7 @@ The test shows DNS leaks and your external IP. If you use the same ASN for DNS a
 The `dnsleak` package can be used as a library in your own Go programs:
 
 ```go
-import dnsleak "github.com/heatxsink/dnsleak-go"
+import "github.com/heatxsink/dnsleak"
 
 client := dnsleak.NewClient()
 results, err := client.Test(context.Background())

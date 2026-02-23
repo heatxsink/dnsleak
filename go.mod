@@ -1,4 +1,4 @@
-module github.com/heatxsink/dnsleak-go
+module github.com/heatxsink/dnsleak
 
 go 1.21
 
